@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laundry Jaya Abadi — Sistem Manajemen</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f7fb; color: #1e293b; }
+        .navbar-clean { background: linear-gradient(90deg, #0f4c81 0%, #1976d2 100%); }
+        .card-clean { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; box-shadow: 0 2px 8px rgba(15,76,129,.05); }
+        .btn-ocean { background: #0284c7; border-color: #0284c7; color: #fff; }
+        .btn-ocean:hover { background: #0369a1; color: #fff; }
+        .stat-value { font-size: 1.45rem; font-weight: 700; color: #0f4c81; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-dark navbar-clean mb-4">
+    <div class="container d-flex justify-content-between align-items-center">
+        <div>
+            <span class="navbar-brand fw-bold">Laundry Jaya Abadi</span>
+            <span class="badge bg-light text-dark ms-2" th:text="${currentUser.role}">ROLE</span>
+        </div>
+        <div class="d-flex align-items-center gap-3 text-white small">
+            <span th:text="${currentUser.nama}">User</span>
+            <a href="/login" class="btn btn-sm btn-outline-light">Ganti Akun</a>
+            <form action="/logout" method="post" class="m-0">
+                <button class="btn btn-sm btn-light text-primary fw-semibold">Logout</button>
+            </form>
+        </div>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    <div th:if="${sukses}" class="alert alert-success alert-dismissible fade show">
+        <span th:text="${sukses}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+        <span th:text="${error}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Laporan Ringkas -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4"><div class="card card-clean p-3"><div class="text-muted small">Total Pesanan</div><div class="stat-value" th:text="${laporan.jumlahPesanan}">0</div></div></div>
+        <div class="col-md-4"><div class="card card-clean p-3"><div class="text-muted small">Pesanan Selesai</div><div class="stat-value text-success" th:text="${laporan.jumlahSelesai}">0</div></div></div>
+        <div class="col-md-4"><div class="card card-clean p-3"><div class="text-muted small">Total Pendapatan</div><div class="stat-value" th:text="'Rp ' + ${#numbers.formatDecimal(laporan.totalPendapatan, 0, 'POINT', 0, 'COMMA')}">Rp 0</div></div></div>
+    </div>
+
+    <!-- Navigasi Modul -->
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-pesanan">Pesanan & Petugas</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-bayar">Pembayaran</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-antar">Antar-Jemput (Kurir)</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-layanan">Layanan Laundry</button></li>
+        <li class="nav-item" th:if="${currentUser.role == 'SUPER_ADMIN'}"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-admin">Kelola Admin</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- TAB PESANAN -->
+        <div class="tab-pane fade show active" id="tab-pesanan">
+            <div class="row g-4">
+                <div class="col-lg-4" th:if="${currentUser.role == 'ADMIN' or currentUser.role == 'PELANGGAN'}">
+                    <div class="card card-clean p-4">
+                        <h6 class="fw-bold mb-3" style="color:#0f4c81;">Buat Pesanan Baru</h6>
+                        <form action="/pesanan" method="post">
+                            <input type="text" name="namaPelanggan" class="form-control mb-2" placeholder="Nama Pelanggan" required>
+                            <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" required>
+                            <input type="text" name="alamat" class="form-control mb-2" placeholder="Alamat Antar-Jemput" required>
+                            <select name="idLayanan" class="form-select mb-2">
+                                <option th:each="l : ${layananList}" th:if="${l.aktif}" th:value="${l.idLayanan}" th:text="${l.nama} + ' (Rp ' + ${#numbers.formatDecimal(l.hargaPerKg,0,'POINT',0,'COMMA')} + '/kg)'"></option>
+                            </select>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6"><input type="number" step="0.1" min="0.1" name="beratKg" class="form-control" placeholder="Berat (kg)" required></div>
+                                <div class="col-6">
+                                    <select name="metodeBayar" class="form-select">
+                                        <option value="CASH">CASH</option>
+                                        <option value="TRANSFER">TRANSFER</option>
+                                        <option value="E-WALLET">E-WALLET</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <textarea name="catatan" class="form-control mb-3" rows="2" placeholder="Catatan"></textarea>
+                            <button class="btn btn-ocean w-100">Simpan Pesanan</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-lg-8">
+                    <div class="card card-clean p-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold m-0" style="color:#0f4c81;">Daftar Pesanan & Tahap Pengerjaan</h6>
+                            <form action="/" method="get" class="d-flex gap-2">
+                                <select name="statusFilter" class="form-select form-select-sm">
+                                    <option value="ALL" th:selected="${statusFilter == 'ALL'}">Semua Status</option>
+                                    <option th:each="s : ${statusValues}" th:value="${s}" th:text="${s}" th:selected="${statusFilter == s.name()}"></option>
+                                </select>
+                                <button class="btn btn-sm btn-outline-primary">Filter</button>
+                            </form>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle small">
+                                <thead><tr><th>ID</th><th>Pelanggan</th><th>Petugas</th><th>Total</th><th>Status</th><th>Aksi</th></tr></thead>
+                                <tbody>
+                                <tr th:each="p : ${pesananList}">
+                                    <td class="fw-semibold" th:text="${p.idPesanan}"></td>
+                                    <td th:text="${p.pelanggan.namaLengkap}"></td>
+                                    <td th:text="${p.petugas != null ? p.petugas.nama : 'Belum ada'}"></td>
+                                    <td th:text="'Rp ' + ${#numbers.formatDecimal(p.total,0,'POINT',0,'COMMA')}"></td>
+                                    <td><span class="badge bg-info text-dark" th:text="${p.status}"></span></td>
+                                    <td class="d-flex flex-column gap-1">
+                                        <form action="/pesanan/status" method="post" class="d-flex gap-1" th:if="${currentUser.role != 'PELANGGAN' and currentUser.role != 'KURIR'}">
+                                            <input type="hidden" name="idPesanan" th:value="${p.idPesanan}">
+                                            <select name="statusBaru" class="form-select form-select-sm">
+                                                <option th:each="s : ${statusValues}" th:value="${s}" th:text="${s}" th:selected="${s == p.status}"></option>
+                                            </select>
+                                            <button class="btn btn-sm btn-outline-primary">Update</button>
+                                        </form>
+                                        <form action="/pesanan/petugas" method="post" class="d-flex gap-1" th:if="${currentUser.role == 'ADMIN'}">
+                                            <input type="hidden" name="idPesanan" th:value="${p.idPesanan}">
+                                            <select name="idPetugas" class="form-select form-select-sm">
+                                                <option th:each="pt : ${petugasList}" th:value="${pt.idUser}" th:text="${pt.nama}"></option>
+                                            </select>
+                                            <button class="btn btn-sm btn-outline-secondary">Assign</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB PEMBAYARAN -->
+        <div class="tab-pane fade" id="tab-bayar">
+            <div class="card card-clean p-4">
+                <h6 class="fw-bold mb-3" style="color:#0f4c81;">Verifikasi Pembayaran Manual</h6>
+                <table class="table table-hover small">
+                    <thead><tr><th>ID Bayar</th><th>ID Pesanan</th><th>Metode</th><th>Nominal</th><th>Status</th><th>Aksi</th></tr></thead>
+                    <tbody>
+                    <tr th:each="entry : ${mapPembayaran}">
+                        <td th:text="${entry.value.idPembayaran}"></td>
+                        <td th:text="${entry.key}"></td>
+                        <td th:text="${entry.value.metode}"></td>
+                        <td th:text="'Rp ' + ${#numbers.formatDecimal(entry.value.nominal,0,'POINT',0,'COMMA')}"></td>
+                        <td><span class="badge" th:classappend="${entry.value.status == 'LUNAS'} ? 'bg-success' : 'bg-warning text-dark'" th:text="${entry.value.status}"></span></td>
+                        <td>
+                            <form action="/pembayaran/verifikasi" method="post" th:if="${currentUser.role == 'ADMIN' and entry.value.status != 'LUNAS'}">
+                                <input type="hidden" name="idPesanan" th:value="${entry.key}">
+                                <button class="btn btn-sm btn-success">Verifikasi Lunas</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB ANTAR-JEMPUT -->
+        <div class="tab-pane fade" id="tab-antar">
+            <div class="card card-clean p-4">
+                <h6 class="fw-bold mb-3" style="color:#0f4c81;">Penugasan & Status Kurir</h6>
+                <table class="table table-hover small">
+                    <thead><tr><th>ID Antar</th><th>Pesanan</th><th>Alamat</th><th>Kurir</th><th>Status</th><th>Update</th></tr></thead>
+                    <tbody>
+                    <tr th:each="entry : ${mapPengantaran}">
+                        <td th:text="${entry.value.idPengantaran}"></td>
+                        <td th:text="${entry.key}"></td>
+                        <td th:text="${entry.value.alamatTujuan}"></td>
+                        <td th:text="${entry.value.kurir != null ? entry.value.kurir.nama : 'Belum ditugaskan'}"></td>
+                        <td th:text="${entry.value.status}"></td>
+                        <td>
+                            <form action="/pengantaran/update" method="post" class="d-flex gap-1" th:if="${currentUser.role == 'ADMIN' or currentUser.role == 'KURIR'}">
+                                <input type="hidden" name="idPesanan" th:value="${entry.key}">
+                                <select name="idKurir" class="form-select form-select-sm" th:if="${currentUser.role == 'ADMIN'}">
+                                    <option th:each="k : ${kurirList}" th:value="${k.idUser}" th:text="${k.nama}"></option>
+                                </select>
+                                <select name="statusAntar" class="form-select form-select-sm">
+                                    <option value="MENUNGGU_PENJEMPUTAN">MENUNGGU_PENJEMPUTAN</option>
+                                    <option value="DIJEMPUT">DIJEMPUT</option>
+                                    <option value="SEDANG_DIANTAR">SEDANG_DIANTAR</option>
+                                    <option value="SELESAI">SELESAI</option>
+                                </select>
+                                <button class="btn btn-sm btn-outline-primary">Simpan</button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB LAYANAN -->
+        <div class="tab-pane fade" id="tab-layanan">
+            <div class="row g-4">
+                <div class="col-lg-4" th:if="${currentUser.role == 'ADMIN'}">
+                    <div class="card card-clean p-4">
+                        <h6 class="fw-bold mb-3" style="color:#0f4c81;">Tambah Layanan</h6>
+                        <form action="/layanan" method="post">
+                            <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Layanan" required>
+                            <input type="text" name="deskripsi" class="form-control mb-2" placeholder="Deskripsi" required>
+                            <input type="number" name="hargaPerKg" class="form-control mb-2" placeholder="Harga / kg" required>
+                            <input type="number" name="estimasiHari" class="form-control mb-3" placeholder="Estimasi hari" required>
+                            <button class="btn btn-ocean w-100">Tambah</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-lg-8">
+                    <div class="card card-clean p-4">
+                        <h6 class="fw-bold mb-3" style="color:#0f4c81;">Daftar Layanan Laundry</h6>
+                        <table class="table table-hover small">
+                            <thead><tr><th>Layanan</th><th>Harga/kg</th><th>Estimasi</th><th>Status</th><th>Aksi</th></tr></thead>
+                            <tbody>
+                            <tr th:each="l : ${layananList}">
+                                <td th:text="${l.nama}"></td>
+                                <td th:text="'Rp ' + ${#numbers.formatDecimal(l.hargaPerKg,0,'POINT',0,'COMMA')}"></td>
+                                <td th:text="${l.estimasiHari} + ' hari'"></td>
+                                <td th:text="${l.aktif ? 'AKTIF' : 'NONAKTIF'}"></td>
+                                <td>
+                                    <form action="/layanan/update" method="post" class="d-flex gap-1" th:if="${currentUser.role == 'ADMIN'}">
+                                        <input type="hidden" name="idLayanan" th:value="${l.idLayanan}">
+                                        <input type="number" name="hargaBaru" th:value="${l.hargaPerKg}" class="form-control form-control-sm" style="width:95px;">
+                                        <select name="aktif" class="form-select form-select-sm" style="width:95px;">
+                                            <option value="true" th:selected="${l.aktif}">Aktif</option>
+                                            <option value="false" th:selected="${!l.aktif}">Nonaktif</option>
+                                        </select>
+                                        <button class="btn btn-sm btn-outline-primary">Save</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB SUPER ADMIN -->
+        <div class="tab-pane fade" id="tab-admin" th:if="${currentUser.role == 'SUPER_ADMIN'}">
+            <div class="row g-4">
+                <div class="col-lg-4">
+                    <div class="card card-clean p-4">
+                        <h6 class="fw-bold mb-3" style="color:#0f4c81;">Tambah Akun Admin</h6>
+                        <form action="/superadmin/admin" method="post">
+                            <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" required>
+                            <input type="email" name="email" class="form-control mb-2" placeholder="Email Admin" required>
+                            <input type="password" name="password" class="form-control mb-2" placeholder="Password" required>
+                            <input type="text" name="noHP" class="form-control mb-3" placeholder="No. HP" required>
+                            <button class="btn btn-ocean w-100">Buat Admin</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="col-lg-8">
+                    <div class="card card-clean p-4">
+                        <h6 class="fw-bold mb-3" style="color:#0f4c81;">Daftar Akun Admin</h6>
+                        <table class="table table-hover small">
+                            <thead><tr><th>Nama</th><th>Email</th><th>Status</th><th>Aksi</th></tr></thead>
+                            <tbody>
+                            <tr th:each="a : ${adminList}">
+                                <td th:text="${a.nama}"></td>
+                                <td th:text="${a.email}"></td>
+                                <td th:text="${a.aktif ? 'AKTIF' : 'NONAKTIF'}"></td>
+                                <td>
+                                    <form action="/superadmin/admin/toggle" method="post">
+                                        <input type="hidden" name="idAdmin" th:value="${a.idUser}">
+                                        <input type="hidden" name="aktif" th:value="${!a.aktif}">
+                                        <button class="btn btn-sm btn-outline-warning" th:text="${a.aktif ? 'Nonaktifkan' : 'Aktifkan'}"></button>
+                                    </form>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
