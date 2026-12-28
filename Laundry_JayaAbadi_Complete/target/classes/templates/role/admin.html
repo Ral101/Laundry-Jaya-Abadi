@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Workspace Admin', 'Portal Admin Operasional', ~{::section})}">
+<section>
+    <form action="/admin" method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+        <input type="hidden" name="tab" th:value="${activeTab}">
+        <div><label class="form-label small fw-bold mb-0">Dari</label><input type="date" name="dari" th:value="${dari}" class="form-control form-control-sm"></div>
+        <div><label class="form-label small fw-bold mb-0">Sampai</label><input type="date" name="sampai" th:value="${sampai}" class="form-control form-control-sm"></div>
+        <button class="btn-pop small">Tampilkan</button>
+        <a class="btn-pop light small" href="/admin">Semua periode</a>
+    </form>
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="panel h-100"><div class="fw-bold">Total Pesanan</div><div class="kpi" th:text="${laporan.jumlahPesanan}">0</div></div></div>
+        <div class="col-6 col-lg-3"><div class="panel h-100"><div class="fw-bold">Pesanan Selesai</div><div class="kpi" th:text="${laporan.jumlahSelesai}">0</div></div></div>
+        <div class="col-6 col-lg-3"><div class="panel h-100"><div class="fw-bold">Masih Diproses</div><div class="kpi" th:text="${laporan.jumlahDiproses}">0</div></div></div>
+        <div class="col-6 col-lg-3"><div class="panel h-100"><div class="fw-bold">Pendapatan</div><div class="kpi" th:text="'Rp ' + ${#numbers.formatDecimal(laporan.totalPendapatan,1,'POINT',0,'COMMA')}">Rp 0</div></div></div>
+    </div>
+
+    <div th:if="${activeTab == 'pesanan'}" class="panel mb-4">
+        <h5 class="fw-bold mb-1">Catat Pesanan Datang Langsung</h5>
+        <p class="text-muted small">Untuk pelanggan baru, pilih "Pelanggan baru" lalu isi nama, email, password, dan No. HP.</p>
+        <form action="/admin/pesanan" method="post" class="row g-2">
+            <div class="col-md-4"><select name="idPelanggan" class="form-select">
+                <option value="0">— Pelanggan baru —</option>
+                <option th:each="c : ${pelangganList}" th:value="${c.idUser}" th:text="${c.nama} + ' (' + ${c.email} + ')'"></option>
+            </select></div>
+            <div class="col-md-4"><input type="text" name="nama" class="form-control" placeholder="Nama (pelanggan baru)" maxlength="100"></div>
+            <div class="col-md-4"><input type="email" name="email" class="form-control" placeholder="Email (pelanggan baru)" maxlength="100"></div>
+            <div class="col-md-4"><input type="password" name="password" class="form-control" placeholder="Password (pelanggan baru)" maxlength="100"></div>
+            <div class="col-md-4"><input type="text" name="noHP" class="form-control" placeholder="No. HP (pelanggan baru)" maxlength="20"></div>
+            <div class="col-md-4"><input type="text" name="alamat" class="form-control" placeholder="Alamat (jika diantar)" maxlength="255"></div>
+            <div class="col-md-4"><select name="idLayanan" class="form-select">
+                <option th:each="l : ${layananList}" th:if="${l.aktif}" th:value="${l.idLayanan}" th:text="${l.nama}"></option>
+            </select></div>
+            <div class="col-md-2"><input type="number" step="0.1" min="0.1" name="beratKg" class="form-control" placeholder="Berat (kg)" required></div>
+            <div class="col-md-2"><select name="metodeBayar" class="form-select">
+                <option value="CASH">CASH</option><option value="TRANSFER">TRANSFER</option><option value="E-WALLET">E-WALLET</option>
+            </select></div>
+            <div class="col-md-4"><input type="text" name="catatan" class="form-control" placeholder="Catatan" maxlength="255"></div>
+            <div class="col-md-4 d-flex align-items-center"><div class="form-check">
+                <input class="form-check-input" type="checkbox" name="antar" value="true" id="antar">
+                <label class="form-check-label" for="antar">Antar ke rumah setelah selesai</label>
+            </div></div>
+            <div class="col-md-8"><button class="btn-pop w-100">Catat Pesanan</button></div>
+        </form>
+    </div>
+
+    <div th:if="${activeTab == 'pesanan'}" class="panel">
+        <h5 class="fw-bold mb-3">Penugasan Petugas Laundry</h5>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>ID</th><th>Pelanggan</th><th>Status</th><th>Estimasi Selesai</th><th>Petugas</th><th>Tetapkan</th></tr></thead>
+                <tbody>
+                <tr th:each="p : ${pesananList}">
+                    <td class="fw-bold" th:text="${p.idPesanan}"></td>
+                    <td th:text="${p.pelanggan.namaLengkap}"></td>
+                    <td><span class="badge-status" th:classappend="${p.status.name() == 'SELESAI'} ? 'ok' : (${p.status.name() == 'DIBATALKAN'} ? 'no' : (${p.status.name() == 'SIAP'} ? 'warn' : ''))" th:text="${#strings.replace(p.status.name(),'_',' ')}"></span></td>
+                    <td th:text="${#dates.format(p.hitungEstimasiSelesai(),'dd-MM-yyyy')}"></td>
+                    <td th:text="${p.petugas != null ? p.petugas.nama : 'Belum ada'}"></td>
+                    <td><form action="/admin/assign-petugas" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="idPesanan" th:value="${p.idPesanan}">
+                        <select name="idPetugas" class="form-select form-select-sm">
+                            <option th:each="pt : ${petugasList}" th:value="${pt.idUser}" th:text="${pt.nama}"></option>
+                        </select>
+                        <button class="btn-pop small">Tetapkan</button>
+                    </form></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:if="${activeTab == 'pembayaran'}" class="panel">
+        <h5 class="fw-bold mb-3">Verifikasi Pembayaran Manual</h5>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>ID Bayar</th><th>Pesanan</th><th>Metode</th><th>Nominal</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${mapPembayaran}">
+                    <td th:text="${e.value.idPembayaran}"></td>
+                    <td th:text="${e.key}"></td>
+                    <td th:text="${e.value.metode}"></td>
+                    <td th:text="'Rp ' + ${#numbers.formatDecimal(e.value.nominal,1,'POINT',0,'COMMA')}"></td>
+                    <td><span class="badge-status" th:classappend="${e.value.status == 'LUNAS'} ? 'ok' : 'warn'" th:text="${#strings.replace(e.value.status,'_',' ')}"></span></td>
+                    <td><form action="/admin/verifikasi-bayar" method="post" th:if="${e.value.status != 'LUNAS'}">
+                        <input type="hidden" name="idPesanan" th:value="${e.key}">
+                        <button class="btn-pop small">Verifikasi Lunas</button>
+                    </form></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:if="${activeTab == 'antar'}" class="panel">
+        <h5 class="fw-bold mb-3">Penugasan Kurir Antar-Jemput</h5>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>ID Antar</th><th>Pesanan</th><th>Alamat</th><th>Kurir</th><th>Tetapkan</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${mapPengantaran}">
+                    <td th:text="${e.value.idPengantaran}"></td>
+                    <td th:text="${e.key}"></td>
+                    <td th:text="${e.value.alamatTujuan}"></td>
+                    <td th:text="${e.value.kurir != null ? e.value.kurir.nama : 'Belum ada'}"></td>
+                    <td><form action="/admin/assign-kurir" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="idPesanan" th:value="${e.key}">
+                        <select name="idKurir" class="form-select form-select-sm">
+                            <option th:each="k : ${kurirList}" th:value="${k.idUser}" th:text="${k.nama}"></option>
+                        </select>
+                        <button class="btn-pop small">Tetapkan</button>
+                    </form></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div th:if="${activeTab == 'layanan'}" class="row g-4">
+        <div class="col-lg-4">
+            <div class="panel">
+                <h5 class="fw-bold mb-3">Tambah Layanan</h5>
+                <form action="/admin/layanan" method="post">
+                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Layanan" required>
+                    <input type="text" name="deskripsi" class="form-control mb-2" placeholder="Deskripsi" required>
+                    <input type="number" name="hargaPerKg" min="1" class="form-control mb-2" placeholder="Harga / kg" required>
+                    <input type="number" name="estimasiHari" min="1" class="form-control mb-3" placeholder="Estimasi hari" required>
+                    <button class="btn-pop w-100">Simpan</button>
+                </form>
+            </div>
+        </div>
+        <div class="col-lg-8">
+            <div class="panel">
+                <h5 class="fw-bold mb-3">Master Layanan Laundry</h5>
+                <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Nama</th><th>Harga/kg</th><th>Status</th><th>Ubah</th></tr></thead>
+                <tbody>
+                <tr th:each="l : ${layananList}">
+                    <td class="fw-bold" th:text="${l.nama}"></td>
+                    <td th:text="'Rp ' + ${#numbers.formatDecimal(l.hargaPerKg,1,'POINT',0,'COMMA')}"></td>
+                    <td><span class="badge-status" th:classappend="${l.aktif} ? 'ok' : 'no'" th:text="${l.aktif ? 'AKTIF' : 'NONAKTIF'}"></span></td>
+                    <td><form action="/admin/layanan/update" method="post" class="d-flex flex-wrap gap-2">
+                        <input type="hidden" name="idLayanan" th:value="${l.idLayanan}">
+                        <input type="text" name="nama" th:value="${l.nama}" class="form-control form-control-sm" style="width:150px;" maxlength="100" required aria-label="Nama layanan">
+                        <input type="text" name="deskripsi" th:value="${l.deskripsi}" class="form-control form-control-sm" style="width:180px;" maxlength="255" aria-label="Deskripsi">
+                        <input type="number" name="hargaBaru" th:value="${l.hargaPerKg}" class="form-control form-control-sm" style="width:100px;">
+                        <select name="aktif" class="form-select form-select-sm" style="width:105px;">
+                            <option value="true" th:selected="${l.aktif}">Aktif</option>
+                            <option value="false" th:selected="${!l.aktif}">Nonaktif</option>
+                        </select>
+                        <button class="btn-pop small">Simpan</button>
+                    </form></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${activeTab == 'tim'}" class="row g-4">
+        <div class="col-lg-6">
+            <div class="panel">
+                <h5 class="fw-bold mb-3">Tambah Petugas Laundry</h5>
+                <form action="/admin/petugas" method="post" class="mb-4">
+                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" maxlength="100" required>
+                    <input type="email" name="email" class="form-control mb-2" placeholder="Email" maxlength="100" required>
+                    <input type="password" name="password" class="form-control mb-2" placeholder="Password (minimal 6 karakter)" minlength="6" maxlength="100" required>
+                    <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" maxlength="20" required>
+                    <input type="text" name="shift" class="form-control mb-3" placeholder="Shift (Pagi / Siang / Malam)" maxlength="20" required>
+                    <button class="btn-pop w-100">Tambah Petugas Laundry</button>
+                </form>
+                <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Nama</th><th>Email</th><th>Shift</th></tr></thead>
+                <tbody>
+                <tr th:each="pt : ${petugasList}"><td th:text="${pt.nama}"></td><td th:text="${pt.email}"></td><td th:text="${pt.shift}"></td></tr>
+                </tbody>
+            </table>
+        </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="panel">
+                <h5 class="fw-bold mb-3">Tambah Kurir</h5>
+                <form action="/admin/kurir" method="post" class="mb-4">
+                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" maxlength="100" required>
+                    <input type="email" name="email" class="form-control mb-2" placeholder="Email" maxlength="100" required>
+                    <input type="password" name="password" class="form-control mb-2" placeholder="Password (minimal 6 karakter)" minlength="6" maxlength="100" required>
+                    <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" maxlength="20" required>
+                    <input type="text" name="kendaraan" class="form-control mb-3" placeholder="Kendaraan" maxlength="50" required>
+                    <button class="btn-pop w-100">Tambah Kurir</button>
+                </form>
+                <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Nama</th><th>Email</th><th>Kendaraan</th></tr></thead>
+                <tbody>
+                <tr th:each="k : ${kurirList}"><td th:text="${k.nama}"></td><td th:text="${k.email}"></td><td th:text="${k.kendaraan}"></td></tr>
+                </tbody>
+            </table>
+        </div>
+            </div>
+        </div>
+    </div>
+</section>
+</html>

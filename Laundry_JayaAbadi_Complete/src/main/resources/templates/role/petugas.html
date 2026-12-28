@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Workspace Petugas', 'Portal Petugas Laundry', ~{::section})}">
+<section>
+    <div class="panel">
+        <h5 class="fw-bold mb-3">Antrean Pengerjaan Cucian</h5>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>ID</th><th>Pelanggan</th><th>Berat</th><th>Catatan</th><th>Status</th><th>Ubah Tahap</th></tr></thead>
+                <tbody>
+                <tr th:each="p : ${pesananList}">
+                    <td class="fw-bold" th:text="${p.idPesanan}"></td>
+                    <td th:text="${p.pelanggan.namaLengkap}"></td>
+                    <td th:text="${p.beratKg} + ' kg'"></td>
+                    <td th:text="${p.catatan}"></td>
+                    <td><span class="badge-status" th:classappend="${p.status.name() == 'SELESAI'} ? 'ok' : (${p.status.name() == 'DIBATALKAN'} ? 'no' : (${p.status.name() == 'SIAP'} ? 'warn' : ''))" th:text="${#strings.replace(p.status.name(),'_',' ')}"></span></td>
+                    <td><form action="/petugas/status" method="post" class="d-flex gap-2" th:unless="${p.statusBerikutnya().isEmpty()}">
+                        <input type="hidden" name="idPesanan" th:value="${p.idPesanan}">
+                        <select name="statusBaru" class="form-select form-select-sm" style="width:215px;">
+                            <option th:each="s : ${p.statusBerikutnya()}" th:value="${s}" th:text="${#strings.replace(s.name(),'_',' ')}"></option>
+                        </select>
+                        <button class="btn-pop small">Ubah</button>
+                    </form></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="text-muted text-center my-3" th:if="${pesananList.isEmpty()}">Belum ada cucian yang ditugaskan.</p>
+    </div>
+</section>
+</html>

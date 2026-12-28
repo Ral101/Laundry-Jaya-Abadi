@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: shell('Workspace Kurir', 'Portal Kurir', ~{::section})}">
+<section>
+    <div class="panel">
+        <h5 class="fw-bold mb-3">Daftar Tugas Antar-Jemput</h5>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>ID Antar</th><th>Pesanan</th><th>Alamat</th><th>Jenis</th><th>Status</th><th>Aksi</th></tr></thead>
+                <tbody>
+                <tr th:each="entry : ${mapPengantaran}">
+                    <td class="fw-bold" th:text="${entry.value.idPengantaran}"></td>
+                    <td th:text="${entry.key}"></td>
+                    <td th:text="${entry.value.alamatTujuan}"></td>
+                    <td th:text="${entry.value.jenis}"></td>
+                    <td><span class="badge-status" th:classappend="${entry.value.status == 'SELESAI'} ? 'ok'" th:text="${#strings.replace(entry.value.status,'_',' ')}"></span></td>
+                    <td><form action="/kurir/update" method="post" class="d-flex gap-2">
+                        <input type="hidden" name="idPesanan" th:value="${entry.key}">
+                        <select name="statusAntar" class="form-select form-select-sm" style="width:215px;">
+                            <option th:each="s : ${ {'MENUNGGU_PENJEMPUTAN','DIJEMPUT','SEDANG_DIANTAR','SELESAI'} }" th:value="${s}" th:text="${#strings.replace(s,'_',' ')}" th:selected="${s == entry.value.status}"></option>
+                        </select>
+                        <button class="btn-pop small">Simpan</button>
+                    </form></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="text-muted text-center my-3" th:if="${mapPengantaran.isEmpty()}">Belum ada tugas untuk Anda.</p>
+    </div>
+</section>
+</html>
