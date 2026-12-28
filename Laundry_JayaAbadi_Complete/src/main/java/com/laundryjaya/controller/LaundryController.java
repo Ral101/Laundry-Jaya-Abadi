@@ -6,6 +6,9 @@ import com.laundryjaya.exception.LaundryException;
 import com.laundryjaya.jdbc.DatabaseConfig;
 import com.laundryjaya.model.*;
 import jakarta.servlet.http.HttpSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -17,6 +20,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
+import java.sql.Statement;
 import java.sql.Types;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -25,7 +29,26 @@ import java.util.*;
 @Controller
 public class LaundryController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(LaundryController.class);
+    private static final String CURRENT_USER = "currentUser";
+    private static final String ERROR = "error";
+    private static final String SUKSES = "sukses";
+    private static final String LAPORAN = "laporan";
+    private static final String LAYANAN_LIST = "layananList";
+    private static final String PESANAN_LIST = "pesananList";
+    private static final String REDIRECT_LOGIN = "redirect:/login";
+    private static final String REDIRECT_SUPERADMIN = "redirect:/superadmin";
+    private static final String REDIRECT = "redirect:";
+    private static final String ROLE_ADMIN = "ADMIN";
+    private static final String ROLE_SUPER_ADMIN = "SUPER_ADMIN";
+    private static final String ROLE_PETUGAS = "PETUGAS";
+    private static final String ROLE_KURIR = "KURIR";
+    private static final String ROLE_PELANGGAN = "PELANGGAN";
+    private static final String KOLOM_ID_PESANAN = "id_pesanan";
+    private static final String KOLOM_STATUS = "status";
+
     private final DatabaseConfig dbConfig;
+    private final String sandiDemo;
     private final List<Pesanan> daftarPesanan = new ArrayList<>();
     private final List<LayananLaundry> daftarLayanan = new ArrayList<>();
     private final List<Admin> daftarAdmin = new ArrayList<>();
@@ -34,22 +57,23 @@ public class LaundryController {
     private final Map<String, Pembayaran> mapPembayaran = new HashMap<>();
     private final Map<String, Pengantaran> mapPengantaran = new HashMap<>();
 
-    public LaundryController(DatabaseConfig dbConfig) {
+    public LaundryController(DatabaseConfig dbConfig, @Value("${demo.password:}") String sandiDemo) {
         this.dbConfig = dbConfig;
+        this.sandiDemo = sandiDemo;
         seedDemoData();
     }
 
     private void seedDemoData() {
-        daftarAdmin.add(new Admin(2, "Admin Operasional", "admin@laundry.id", "123456", "0811000002"));
-        daftarPetugas.add(new PetugasLaundry(3, "Petugas Cuci", "petugas@laundry.id", "123456", "0811000003", "Pagi"));
-        daftarKurir.add(new Kurir(4, "Kurir Antar", "kurir@laundry.id", "123456", "0811000004", "Motor Beat"));
+        daftarAdmin.add(new Admin(2, "Admin Operasional", "admin@laundry.id", sandiDemo, "0811000002"));
+        daftarPetugas.add(new PetugasLaundry(3, "Petugas Cuci", "petugas@laundry.id", sandiDemo, "0811000003", "Pagi"));
+        daftarKurir.add(new Kurir(4, "Kurir Antar", "kurir@laundry.id", sandiDemo, "0811000004", "Motor Beat"));
 
         daftarLayanan.addAll(findAllLayanan(true));
 
         // Data transaksi dibaca dari MySQL; data demo di bawah hanya dipakai jika database tidak bisa dibaca
         if (muatDataTransaksi()) return;
 
-        Pelanggan p1 = new Pelanggan(5, "Budi Santoso", "budi@mail.com", "123456", "08123456789", "Jl. Kebon Jeruk No. 12");
+        Pelanggan p1 = new Pelanggan(5, "Budi Santoso", "budi@mail.com", sandiDemo, "08123456789", "Jl. Kebon Jeruk No. 12");
         LayananLaundry reguler = daftarLayanan.get(0);
         Pesanan ord1 = p1.buatPesanan(reguler, 3.5);
         ord1.setCatatan("Pisahkan baju putih");
@@ -69,41 +93,41 @@ public class LaundryController {
 
     private String homePathFor(User user) {
         return switch (user.getRole()) {
-            case "SUPER_ADMIN" -> "/superadmin";
-            case "ADMIN" -> "/admin";
-            case "PETUGAS" -> "/petugas";
-            case "KURIR" -> "/kurir";
+            case ROLE_SUPER_ADMIN -> "/superadmin";
+            case ROLE_ADMIN -> "/admin";
+            case ROLE_PETUGAS -> "/petugas";
+            case ROLE_KURIR -> "/kurir";
             default -> "/pelanggan";
         };
     }
 
     private boolean hasRole(HttpSession session, String expectedRole, Model model, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
+        User u = (User) session.getAttribute(CURRENT_USER);
         if (u == null) return false;
         if (!expectedRole.equals(u.getRole())) {
-            if (ra != null) ra.addFlashAttribute("error", "Akses ditolak untuk peran " + u.getRole() + ".");
+            if (ra != null) ra.addFlashAttribute(ERROR, "Akses ditolak untuk peran " + u.getRole() + ".");
             return false;
         }
         if (model != null) {
-            model.addAttribute("currentUser", u);
-            model.addAttribute("laporan", new Laporan(daftarPesanan));
+            model.addAttribute(CURRENT_USER, u);
+            model.addAttribute(LAPORAN, new Laporan(daftarPesanan));
         }
         return true;
     }
 
     @GetMapping("/")
     public String halamanAwal(HttpSession session, Model model) {
-        User u = (User) session.getAttribute("currentUser");
-        model.addAttribute("currentUser", u);
+        User u = (User) session.getAttribute(CURRENT_USER);
+        model.addAttribute(CURRENT_USER, u);
         model.addAttribute("beranda", u != null ? homePathFor(u) : null);
-        model.addAttribute("layananList", daftarLayanan.stream().filter(LayananLaundry::isAktif).toList());
+        model.addAttribute(LAYANAN_LIST, daftarLayanan.stream().filter(LayananLaundry::isAktif).toList());
         return "index";
     }
 
     @GetMapping("/login")
     public String loginPage(HttpSession session) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u != null) return "redirect:" + homePathFor(u);
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u != null) return REDIRECT + homePathFor(u);
         return "login";
     }
 
@@ -114,18 +138,18 @@ public class LaundryController {
                           RedirectAttributes ra) {
         User user = authenticate(email, password);
         if (user == null || !user.login(email, password)) {
-            ra.addFlashAttribute("error", "Email atau password salah / akun nonaktif.");
-            return "redirect:/login";
+            ra.addFlashAttribute(ERROR, "Email atau password salah / akun nonaktif.");
+            return REDIRECT_LOGIN;
         }
-        session.setAttribute("currentUser", user);
-        return "redirect:" + homePathFor(user);
+        session.setAttribute(CURRENT_USER, user);
+        return REDIRECT + homePathFor(user);
     }
 
     // ================= REGISTER PELANGGAN =================
     @GetMapping("/register")
     public String registerPage(HttpSession session) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u != null) return "redirect:" + homePathFor(u);
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u != null) return REDIRECT + homePathFor(u);
         return "register";
     }
 
@@ -140,20 +164,20 @@ public class LaundryController {
                 throw new LaundryException("Password minimal 6 karakter.");
             // Akun yang mendaftar sendiri selalu berperan Pelanggan
             insertPelanggan(new Pelanggan(0, nama.trim(), email.trim(), password, noHP.trim(), alamat.trim()));
-            ra.addFlashAttribute("sukses", "Pendaftaran berhasil, silakan masuk.");
-            return "redirect:/login";
+            ra.addFlashAttribute(SUKSES, "Pendaftaran berhasil, silakan masuk.");
+            return REDIRECT_LOGIN;
         } catch (LaundryException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
             return "redirect:/register";
         }
     }
 
     @PostMapping("/logout")
     public String logout(HttpSession session) {
-        User u = (User) session.getAttribute("currentUser");
+        User u = (User) session.getAttribute(CURRENT_USER);
         if (u != null) u.logout();
         session.invalidate();
-        return "redirect:/login";
+        return REDIRECT_LOGIN;
     }
 
     // ================= SUPER ADMIN =================
@@ -161,21 +185,21 @@ public class LaundryController {
     public String superAdminPage(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dari,
                                  @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate sampai,
                                  HttpSession session, Model model, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null) return "redirect:/login";
-        if (!"SUPER_ADMIN".equals(u.getRole())) {
-            ra.addFlashAttribute("error", "Halaman khusus Super Admin.");
-            return "redirect:" + homePathFor(u);
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null) return REDIRECT_LOGIN;
+        if (!ROLE_SUPER_ADMIN.equals(u.getRole())) {
+            ra.addFlashAttribute(ERROR, "Halaman khusus Super Admin.");
+            return REDIRECT + homePathFor(u);
         }
         List<Admin> dbAdmins = findAllAdmin();
         if (!dbAdmins.isEmpty()) {
             daftarAdmin.clear();
             daftarAdmin.addAll(dbAdmins);
         }
-        model.addAttribute("currentUser", u);
-        model.addAttribute("laporan", saringPeriode(superAdmin(u).lihatLaporanUsaha(), dari, sampai, model));
+        model.addAttribute(CURRENT_USER, u);
+        model.addAttribute(LAPORAN, saringPeriode(superAdmin(u).lihatLaporanUsaha(), dari, sampai, model));
         model.addAttribute("adminList", daftarAdmin);
-        model.addAttribute("pesananList", daftarPesanan);
+        model.addAttribute(PESANAN_LIST, daftarPesanan);
         model.addAttribute("activePage", "superadmin");
         return "role/superadmin";
     }
@@ -184,36 +208,36 @@ public class LaundryController {
     public String tambahAdmin(@RequestParam String nama, @RequestParam String email,
                               @RequestParam String password, @RequestParam String noHP,
                               HttpSession session, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null || !"SUPER_ADMIN".equals(u.getRole())) return "redirect:/login";
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null || !ROLE_SUPER_ADMIN.equals(u.getRole())) return REDIRECT_LOGIN;
         Admin baru = new Admin(100 + daftarAdmin.size(), nama, email, password, noHP);
         superAdmin(u).tambahAdmin(baru);
         insertAdmin(baru);
-        ra.addFlashAttribute("sukses", "Akun Admin " + nama + " ditambahkan.");
-        return "redirect:/superadmin";
+        ra.addFlashAttribute(SUKSES, "Akun Admin " + nama + " ditambahkan.");
+        return REDIRECT_SUPERADMIN;
     }
 
     @PostMapping("/superadmin/admin/toggle")
     public String toggleAdmin(@RequestParam int idAdmin, @RequestParam boolean aktif,
                               HttpSession session, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null || !"SUPER_ADMIN".equals(u.getRole())) return "redirect:/login";
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null || !ROLE_SUPER_ADMIN.equals(u.getRole())) return REDIRECT_LOGIN;
         try {
             if (aktif) superAdmin(u).ubahAdmin(idAdmin);
             else superAdmin(u).nonaktifkanAdmin(idAdmin);
             updateAdminStatus(idAdmin, aktif);
-            ra.addFlashAttribute("sukses", "Status akun Admin diperbarui.");
+            ra.addFlashAttribute(SUKSES, "Status akun Admin diperbarui.");
         } catch (LaundryException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
         }
-        return "redirect:/superadmin";
+        return REDIRECT_SUPERADMIN;
     }
 
     @PostMapping("/superadmin/admin/ubah")
     public String ubahInfoAdmin(@RequestParam int idAdmin, @RequestParam String nama, @RequestParam String noHP,
                                 HttpSession session, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null || !"SUPER_ADMIN".equals(u.getRole())) return "redirect:/login";
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null || !ROLE_SUPER_ADMIN.equals(u.getRole())) return REDIRECT_LOGIN;
         try {
             if (nama.isBlank() || noHP.isBlank()) throw new LaundryException("Nama dan No. HP wajib diisi.");
             superAdmin(u); // memastikan data terhubung
@@ -221,11 +245,11 @@ public class LaundryController {
                     .orElseThrow(() -> new LaundryException("Akun Admin tidak ditemukan."));
             updateProfilAdmin(idAdmin, nama.trim(), noHP.trim());
             target.ubahProfil(nama.trim(), noHP.trim());
-            ra.addFlashAttribute("sukses", "Informasi akun Admin diperbarui.");
+            ra.addFlashAttribute(SUKSES, "Informasi akun Admin diperbarui.");
         } catch (LaundryException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
         }
-        return "redirect:/superadmin";
+        return REDIRECT_SUPERADMIN;
     }
 
     // ================= ADMIN =================
@@ -234,17 +258,17 @@ public class LaundryController {
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dari,
                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate sampai,
                             HttpSession session, Model model, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null) return "redirect:/login";
-        if (!"ADMIN".equals(u.getRole())) {
-            ra.addFlashAttribute("error", "Halaman khusus Admin.");
-            return "redirect:" + homePathFor(u);
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null) return REDIRECT_LOGIN;
+        if (!ROLE_ADMIN.equals(u.getRole())) {
+            ra.addFlashAttribute(ERROR, "Halaman khusus Admin.");
+            return REDIRECT + homePathFor(u);
         }
-        model.addAttribute("currentUser", u);
-        model.addAttribute("laporan", saringPeriode(admin(u).buatLaporan(), dari, sampai, model));
-        model.addAttribute("pelangganList", findUsersByRole("PELANGGAN"));
-        model.addAttribute("layananList", daftarLayanan);
-        model.addAttribute("pesananList", daftarPesanan);
+        model.addAttribute(CURRENT_USER, u);
+        model.addAttribute(LAPORAN, saringPeriode(admin(u).buatLaporan(), dari, sampai, model));
+        model.addAttribute("pelangganList", findUsersByRole(ROLE_PELANGGAN));
+        model.addAttribute(LAYANAN_LIST, daftarLayanan);
+        model.addAttribute(PESANAN_LIST, daftarPesanan);
         model.addAttribute("petugasList", daftarPetugas);
         model.addAttribute("kurirList", daftarKurir);
         model.addAttribute("mapPembayaran", mapPembayaran);
@@ -258,11 +282,11 @@ public class LaundryController {
     public String tambahLayanan(@RequestParam String nama, @RequestParam String deskripsi,
                                 @RequestParam double hargaPerKg, @RequestParam int estimasiHari,
                                 HttpSession session, RedirectAttributes ra) {
-        if (!hasRole(session, "ADMIN", null, ra)) return "redirect:/login";
+        if (!hasRole(session, ROLE_ADMIN, null, ra)) return REDIRECT_LOGIN;
         LayananLaundry l = new LayananLaundry(daftarLayanan.size() + 1, nama, deskripsi, hargaPerKg, estimasiHari);
         admin(session).tambahLayanan(l);
         insertLayanan(l);
-        ra.addFlashAttribute("sukses", "Layanan " + nama + " ditambahkan.");
+        ra.addFlashAttribute(SUKSES, "Layanan " + nama + " ditambahkan.");
         return "redirect:/admin?tab=layanan";
     }
 
@@ -270,7 +294,7 @@ public class LaundryController {
     public String updateLayanan(@RequestParam int idLayanan, @RequestParam String nama,
                                 @RequestParam String deskripsi, @RequestParam double hargaBaru,
                                 @RequestParam boolean aktif, HttpSession session, RedirectAttributes ra) {
-        if (!hasRole(session, "ADMIN", null, ra)) return "redirect:/login";
+        if (!hasRole(session, ROLE_ADMIN, null, ra)) return REDIRECT_LOGIN;
         try {
             if (nama.isBlank()) throw new LaundryException("Nama layanan wajib diisi.");
             daftarLayanan.stream().filter(x -> x.getIdLayanan() == idLayanan).findFirst().ifPresent(l -> {
@@ -281,9 +305,9 @@ public class LaundryController {
             if (aktif) admin(session).ubahLayanan(idLayanan);
             else admin(session).nonaktifkanLayanan(idLayanan);
             updateLayanan(idLayanan, nama.trim(), deskripsi.trim(), hargaBaru, aktif);
-            ra.addFlashAttribute("sukses", "Layanan diperbarui.");
+            ra.addFlashAttribute(SUKSES, "Layanan diperbarui.");
         } catch (LaundryException | IllegalArgumentException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
         }
         return "redirect:/admin?tab=layanan";
     }
@@ -291,24 +315,24 @@ public class LaundryController {
     @PostMapping("/admin/assign-petugas")
     public String assignPetugas(@RequestParam String idPesanan, @RequestParam int idPetugas,
                                 HttpSession session, RedirectAttributes ra) {
-        if (!hasRole(session, "ADMIN", null, ra)) return "redirect:/login";
+        if (!hasRole(session, ROLE_ADMIN, null, ra)) return REDIRECT_LOGIN;
         Pesanan p = daftarPesanan.stream().filter(x -> x.getIdPesanan().equals(idPesanan)).findFirst().orElse(null);
         PetugasLaundry pt = daftarPetugas.stream().filter(x -> x.getIdUser() == idPetugas).findFirst().orElse(null);
         if (p != null && pt != null) {
             admin(session).tetapkanPetugas(idPesanan, pt);
             assignPetugas(idPesanan, idPetugas);
-            ra.addFlashAttribute("sukses", "Petugas " + pt.getNama() + " ditetapkan.");
+            ra.addFlashAttribute(SUKSES, "Petugas " + pt.getNama() + " ditetapkan.");
         }
         return "redirect:/admin?tab=pesanan";
     }
 
     @PostMapping("/admin/verifikasi-bayar")
     public String verifikasiPembayaran(@RequestParam String idPesanan, HttpSession session, RedirectAttributes ra) {
-        if (!hasRole(session, "ADMIN", null, ra)) return "redirect:/login";
+        if (!hasRole(session, ROLE_ADMIN, null, ra)) return REDIRECT_LOGIN;
         Pembayaran pay = mapPembayaran.get(idPesanan);
         if (pay != null && admin(session).verifikasiPembayaran(idPesanan)) {
             upsertPembayaran(pay);
-            ra.addFlashAttribute("sukses", "Pembayaran " + pay.getIdPembayaran() + " LUNAS.");
+            ra.addFlashAttribute(SUKSES, "Pembayaran " + pay.getIdPembayaran() + " LUNAS.");
         }
         return "redirect:/admin?tab=pembayaran";
     }
@@ -316,13 +340,13 @@ public class LaundryController {
     @PostMapping("/admin/assign-kurir")
     public String assignKurir(@RequestParam String idPesanan, @RequestParam int idKurir,
                               HttpSession session, RedirectAttributes ra) {
-        if (!hasRole(session, "ADMIN", null, ra)) return "redirect:/login";
+        if (!hasRole(session, ROLE_ADMIN, null, ra)) return REDIRECT_LOGIN;
         Pengantaran deliv = mapPengantaran.get(idPesanan);
         Kurir k = daftarKurir.stream().filter(x -> x.getIdUser() == idKurir).findFirst().orElse(null);
         if (deliv != null && k != null) {
             admin(session).tetapkanKurir(deliv.getIdPengantaran(), k);
             upsertPengantaran(deliv);
-            ra.addFlashAttribute("sukses", "Kurir " + k.getNama() + " ditetapkan.");
+            ra.addFlashAttribute(SUKSES, "Kurir " + k.getNama() + " ditetapkan.");
         }
         return "redirect:/admin?tab=antar";
     }
@@ -331,15 +355,15 @@ public class LaundryController {
     public String tambahPetugas(@RequestParam String nama, @RequestParam String email,
                                 @RequestParam String password, @RequestParam String noHP,
                                 @RequestParam String shift, HttpSession session, RedirectAttributes ra) {
-        if (!hasRole(session, "ADMIN", null, ra)) return "redirect:/login";
+        if (!hasRole(session, ROLE_ADMIN, null, ra)) return REDIRECT_LOGIN;
         try {
             validasiAkunStaf(nama, email, password, noHP, shift);
             PetugasLaundry baru = new PetugasLaundry(0, nama.trim(), email.trim(), password, noHP.trim(), shift.trim());
             insertStaf(baru, baru.getShift(), null); // disimpan dulu agar mendapat ID dari database
             admin(session).tambahPetugas(baru);
-            ra.addFlashAttribute("sukses", "Petugas " + baru.getNama() + " ditambahkan.");
+            ra.addFlashAttribute(SUKSES, "Petugas " + baru.getNama() + " ditambahkan.");
         } catch (LaundryException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
         }
         return "redirect:/admin?tab=tim";
     }
@@ -348,15 +372,15 @@ public class LaundryController {
     public String tambahKurir(@RequestParam String nama, @RequestParam String email,
                               @RequestParam String password, @RequestParam String noHP,
                               @RequestParam String kendaraan, HttpSession session, RedirectAttributes ra) {
-        if (!hasRole(session, "ADMIN", null, ra)) return "redirect:/login";
+        if (!hasRole(session, ROLE_ADMIN, null, ra)) return REDIRECT_LOGIN;
         try {
             validasiAkunStaf(nama, email, password, noHP, kendaraan);
             Kurir baru = new Kurir(0, nama.trim(), email.trim(), password, noHP.trim(), kendaraan.trim());
             insertStaf(baru, null, baru.getKendaraan());
             admin(session).tambahKurir(baru);
-            ra.addFlashAttribute("sukses", "Kurir " + baru.getNama() + " ditambahkan.");
+            ra.addFlashAttribute(SUKSES, "Kurir " + baru.getNama() + " ditambahkan.");
         } catch (LaundryException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
         }
         return "redirect:/admin?tab=tim";
     }
@@ -377,7 +401,7 @@ public class LaundryController {
                                        @RequestParam(defaultValue = "") String catatan,
                                        @RequestParam(defaultValue = "false") boolean antar,
                                        HttpSession session, RedirectAttributes ra) {
-        if (!hasRole(session, "ADMIN", null, ra)) return "redirect:/login";
+        if (!hasRole(session, ROLE_ADMIN, null, ra)) return REDIRECT_LOGIN;
         try {
             if (beratKg <= 0) throw new LaundryException("Berat harus > 0 kg.");
             LayananLaundry layanan = daftarLayanan.stream().filter(l -> l.getIdLayanan() == idLayanan && l.isAktif())
@@ -391,7 +415,7 @@ public class LaundryController {
                 pelanggan = new Pelanggan(0, nama.trim(), email.trim(), password, noHP.trim(), alamat.trim());
                 insertPelanggan(pelanggan);
             } else {
-                pelanggan = (Pelanggan) findUsersByRole("PELANGGAN").stream().filter(x -> x.getIdUser() == idPelanggan)
+                pelanggan = (Pelanggan) findUsersByRole(ROLE_PELANGGAN).stream().filter(x -> x.getIdUser() == idPelanggan)
                         .findFirst().orElseThrow(() -> new LaundryException("Pelanggan tidak ditemukan."));
             }
 
@@ -420,9 +444,9 @@ public class LaundryController {
                 mapPengantaran.put(pesanan.getIdPesanan(), deliv);
                 upsertPengantaran(deliv);
             }
-            ra.addFlashAttribute("sukses", "Pesanan " + pesanan.getIdPesanan() + " untuk " + pelanggan.getNama() + " dicatat.");
+            ra.addFlashAttribute(SUKSES, "Pesanan " + pesanan.getIdPesanan() + " untuk " + pelanggan.getNama() + " dicatat.");
         } catch (LaundryException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
         }
         return "redirect:/admin?tab=pesanan";
     }
@@ -430,22 +454,22 @@ public class LaundryController {
     // ================= PETUGAS LAUNDRY =================
     @GetMapping("/petugas")
     public String petugasPage(HttpSession session, Model model, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null) return "redirect:/login";
-        if (!"PETUGAS".equals(u.getRole())) {
-            ra.addFlashAttribute("error", "Halaman khusus Petugas Laundry.");
-            return "redirect:" + homePathFor(u);
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null) return REDIRECT_LOGIN;
+        if (!ROLE_PETUGAS.equals(u.getRole())) {
+            ra.addFlashAttribute(ERROR, "Halaman khusus Petugas Laundry.");
+            return REDIRECT + homePathFor(u);
         }
-        model.addAttribute("currentUser", u);
-        model.addAttribute("pesananList", petugas(u).lihatAntrean());
+        model.addAttribute(CURRENT_USER, u);
+        model.addAttribute(PESANAN_LIST, petugas(u).lihatAntrean());
         return "role/petugas";
     }
 
     @PostMapping("/petugas/status")
     public String updateStatusPetugas(@RequestParam String idPesanan, @RequestParam StatusPesanan statusBaru,
                                       HttpSession session, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null || !"PETUGAS".equals(u.getRole())) return "redirect:/login";
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null || !ROLE_PETUGAS.equals(u.getRole())) return REDIRECT_LOGIN;
         try {
             PetugasLaundry petugas = petugas(u);
             switch (statusBaru) {
@@ -454,9 +478,9 @@ public class LaundryController {
                 default -> petugas.updateTahap(idPesanan, statusBaru);
             }
             updateStatusPesanan(idPesanan, statusBaru);
-            ra.addFlashAttribute("sukses", "Tahap " + idPesanan + " diubah ke " + statusBaru);
+            ra.addFlashAttribute(SUKSES, "Tahap " + idPesanan + " diubah ke " + statusBaru);
         } catch (LaundryException e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
         }
         return "redirect:/petugas";
     }
@@ -464,13 +488,13 @@ public class LaundryController {
     // ================= KURIR =================
     @GetMapping("/kurir")
     public String kurirPage(HttpSession session, Model model, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null) return "redirect:/login";
-        if (!"KURIR".equals(u.getRole())) {
-            ra.addFlashAttribute("error", "Halaman khusus Kurir.");
-            return "redirect:" + homePathFor(u);
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null) return REDIRECT_LOGIN;
+        if (!ROLE_KURIR.equals(u.getRole())) {
+            ra.addFlashAttribute(ERROR, "Halaman khusus Kurir.");
+            return REDIRECT + homePathFor(u);
         }
-        model.addAttribute("currentUser", u);
+        model.addAttribute(CURRENT_USER, u);
         Map<String, Pengantaran> tugas = new LinkedHashMap<>();
         kurir(u).lihatTugas().forEach(d -> tugas.put(d.getIdPesanan(), d));
         model.addAttribute("mapPengantaran", tugas);
@@ -480,8 +504,8 @@ public class LaundryController {
     @PostMapping("/kurir/update")
     public String updateKurir(@RequestParam String idPesanan, @RequestParam String statusAntar,
                               HttpSession session, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null || !"KURIR".equals(u.getRole())) return "redirect:/login";
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null || !ROLE_KURIR.equals(u.getRole())) return REDIRECT_LOGIN;
         Pengantaran deliv = mapPengantaran.get(idPesanan);
         if (deliv != null) {
             try {
@@ -493,9 +517,9 @@ public class LaundryController {
                     default -> kurir.ubahStatusAntar(id, statusAntar);
                 }
                 upsertPengantaran(deliv);
-                ra.addFlashAttribute("sukses", "Status antar " + idPesanan + " -> " + deliv.getStatus());
+                ra.addFlashAttribute(SUKSES, "Status antar " + idPesanan + " -> " + deliv.getStatus());
             } catch (LaundryException e) {
-                ra.addFlashAttribute("error", e.getMessage());
+                ra.addFlashAttribute(ERROR, e.getMessage());
             }
         }
         return "redirect:/kurir";
@@ -504,15 +528,15 @@ public class LaundryController {
     // ================= PELANGGAN =================
     @GetMapping("/pelanggan")
     public String pelangganPage(HttpSession session, Model model, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null) return "redirect:/login";
-        if (!"PELANGGAN".equals(u.getRole())) {
-            ra.addFlashAttribute("error", "Halaman khusus Pelanggan.");
-            return "redirect:" + homePathFor(u);
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null) return REDIRECT_LOGIN;
+        if (!ROLE_PELANGGAN.equals(u.getRole())) {
+            ra.addFlashAttribute(ERROR, "Halaman khusus Pelanggan.");
+            return REDIRECT + homePathFor(u);
         }
-        model.addAttribute("currentUser", u);
-        model.addAttribute("layananList", daftarLayanan.stream().filter(LayananLaundry::isAktif).toList());
-        model.addAttribute("pesananList", pelanggan(u).lihatRiwayatPesanan());
+        model.addAttribute(CURRENT_USER, u);
+        model.addAttribute(LAYANAN_LIST, daftarLayanan.stream().filter(LayananLaundry::isAktif).toList());
+        model.addAttribute(PESANAN_LIST, pelanggan(u).lihatRiwayatPesanan());
         model.addAttribute("mapPembayaran", mapPembayaran);
         return "role/pelanggan";
     }
@@ -523,8 +547,8 @@ public class LaundryController {
                                          @RequestParam(defaultValue = "") String catatan,
                                          @RequestParam(defaultValue = "TRANSFER") String metodeBayar,
                                          HttpSession session, RedirectAttributes ra) {
-        User u = (User) session.getAttribute("currentUser");
-        if (u == null || !"PELANGGAN".equals(u.getRole())) return "redirect:/login";
+        User u = (User) session.getAttribute(CURRENT_USER);
+        if (u == null || !ROLE_PELANGGAN.equals(u.getRole())) return REDIRECT_LOGIN;
         try {
             if (beratKg <= 0) throw new IllegalArgumentException("Berat harus > 0 kg.");
             LayananLaundry dipilih = daftarLayanan.stream().filter(l -> l.getIdLayanan() == idLayanan)
@@ -550,9 +574,9 @@ public class LaundryController {
             mapPengantaran.put(idBaru, deliv);
             upsertPengantaran(deliv);
 
-            ra.addFlashAttribute("sukses", "Pesanan " + idBaru + " berhasil dibuat.");
+            ra.addFlashAttribute(SUKSES, "Pesanan " + idBaru + " berhasil dibuat.");
         } catch (Exception e) {
-            ra.addFlashAttribute("error", e.getMessage());
+            ra.addFlashAttribute(ERROR, e.getMessage());
         }
         return "redirect:/pelanggan";
     }
@@ -571,7 +595,7 @@ public class LaundryController {
     }
 
     private Admin admin(HttpSession session) {
-        return admin((User) session.getAttribute("currentUser"));
+        return admin((User) session.getAttribute(CURRENT_USER));
     }
 
     private Pelanggan pelanggan(User u) {
@@ -601,7 +625,7 @@ public class LaundryController {
 
     private Laporan saringPeriode(Laporan laporan, LocalDate dari, LocalDate sampai, Model model) {
         if (dari != null && sampai != null && dari.isAfter(sampai)) {
-            model.addAttribute("error", "Tanggal awal tidak boleh setelah tanggal akhir.");
+            model.addAttribute(ERROR, "Tanggal awal tidak boleh setelah tanggal akhir.");
             return laporan;
         }
         ZoneId zona = ZoneId.systemDefault();
@@ -635,10 +659,10 @@ public class LaundryController {
                 while (rs.next()) {
                     User user = mapUser(rs);
                     switch (user.getRole()) {
-                        case "PELANGGAN" -> pelanggan.put(user.getIdUser(), user);
-                        case "PETUGAS" -> petugas.put(user.getIdUser(), user);
-                        case "KURIR" -> kurir.put(user.getIdUser(), user);
-                        default -> { }
+                        case ROLE_PELANGGAN -> pelanggan.put(user.getIdUser(), user);
+                        case ROLE_PETUGAS -> petugas.put(user.getIdUser(), user);
+                        case ROLE_KURIR -> kurir.put(user.getIdUser(), user);
+                        default -> { /* admin tidak punya data transaksi */ }
                     }
                 }
             }
@@ -648,8 +672,8 @@ public class LaundryController {
                 while (rs.next()) {
                     Pelanggan pemilik = (Pelanggan) pelanggan.get(rs.getInt("id_pelanggan"));
                     if (pemilik == null) continue;
-                    Pesanan p = new Pesanan(rs.getString("id_pesanan"), pemilik, rs.getDouble("berat_kg"));
-                    p.setStatus(StatusPesanan.valueOf(rs.getString("status")));
+                    Pesanan p = new Pesanan(rs.getString(KOLOM_ID_PESANAN), pemilik, rs.getDouble("berat_kg"));
+                    p.setStatus(StatusPesanan.valueOf(rs.getString(KOLOM_STATUS)));
                     p.setTotal(rs.getDouble("total"));
                     p.setCatatan(rs.getString("catatan"));
                     p.setTanggalMasuk(rs.getTimestamp("created_at"));
@@ -661,9 +685,9 @@ public class LaundryController {
             try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM pembayaran");
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Pembayaran pay = new Pembayaran(rs.getString("id_pembayaran"), rs.getString("id_pesanan"),
+                    Pembayaran pay = new Pembayaran(rs.getString("id_pembayaran"), rs.getString(KOLOM_ID_PESANAN),
                             rs.getString("metode"), rs.getDouble("nominal"));
-                    pay.setStatus(rs.getString("status"));
+                    pay.setStatus(rs.getString(KOLOM_STATUS));
                     pay.setTanggalBayar(rs.getTimestamp("tanggal_bayar"));
                     pembayaran.put(pay.getIdPesanan(), pay);
                 }
@@ -672,16 +696,16 @@ public class LaundryController {
             try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM pengantaran");
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Pengantaran deliv = new Pengantaran(rs.getString("id_pengantaran"), rs.getString("id_pesanan"),
+                    Pengantaran deliv = new Pengantaran(rs.getString("id_pengantaran"), rs.getString(KOLOM_ID_PESANAN),
                             rs.getString("alamat_tujuan"), rs.getString("jenis"));
-                    deliv.setStatus(rs.getString("status"));
+                    deliv.setStatus(rs.getString(KOLOM_STATUS));
                     deliv.setWaktuJadwal(rs.getTimestamp("waktu_jadwal"));
                     deliv.setKurir((Kurir) kurir.get(rs.getInt("id_kurir")));
                     pengantaran.put(deliv.getIdPesanan(), deliv);
                 }
             }
         } catch (SQLException | DatabaseConnectionException e) {
-            System.err.println("[JDBC] muatDataTransaksi: " + e.getMessage());
+            LOG.error("[JDBC] muatDataTransaksi", e);
             return false;
         }
 
@@ -702,7 +726,7 @@ public class LaundryController {
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                String idPesanan = rs.getString("id_pesanan");
+                String idPesanan = rs.getString(KOLOM_ID_PESANAN);
                 int idLayanan = rs.getInt("id_layanan");
                 Pesanan p = pesanan.stream().filter(x -> x.getIdPesanan().equals(idPesanan)).findFirst().orElse(null);
                 LayananLaundry l = daftarLayanan.stream().filter(x -> x.getIdLayanan() == idLayanan).findFirst().orElse(null);
@@ -712,7 +736,7 @@ public class LaundryController {
                 p.tambahDetail(d);
             }
         } catch (SQLException | DatabaseConnectionException e) {
-            System.err.println("[JDBC] muatDetail: " + e.getMessage());
+            LOG.error("[JDBC] muatDetail", e);
         }
     }
 
@@ -729,14 +753,14 @@ public class LaundryController {
                 ps.executeUpdate();
             }
         } catch (SQLException e) {
-            System.err.println("[JDBC] insertDetail: " + e.getMessage());
+            LOG.error("[JDBC] insertDetail", e);
         }
     }
 
     private void insertPelanggan(Pelanggan p) {
         String sql = "INSERT INTO users (nama_lengkap, email, password_hash, no_hp, role, aktif, alamat_default) VALUES (?, ?, ?, ?, 'PELANGGAN', 1, ?)";
         try (Connection conn = dbConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, p.getNamaLengkap());
             ps.setString(2, p.getEmail());
             ps.setString(3, p.getPasswordHash());
@@ -749,7 +773,7 @@ public class LaundryController {
         } catch (SQLIntegrityConstraintViolationException e) {
             throw new LaundryException("Email sudah terdaftar.");
         } catch (SQLException e) {
-            System.err.println("[JDBC] insertPelanggan: " + e.getMessage());
+            LOG.error("[JDBC] insertPelanggan", e);
             throw new LaundryException("Pendaftaran gagal disimpan ke database.");
         }
     }
@@ -757,7 +781,7 @@ public class LaundryController {
     private void insertStaf(User staf, String shift, String kendaraan) {
         String sql = "INSERT INTO users (nama_lengkap, email, password_hash, no_hp, role, aktif, shift, kendaraan) VALUES (?, ?, ?, ?, ?, 1, ?, ?)";
         try (Connection conn = dbConfig.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql, PreparedStatement.RETURN_GENERATED_KEYS)) {
+             PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, staf.getNamaLengkap());
             ps.setString(2, staf.getEmail());
             ps.setString(3, staf.getPasswordHash());
@@ -772,7 +796,7 @@ public class LaundryController {
         } catch (SQLIntegrityConstraintViolationException e) {
             throw new LaundryException("Email sudah terdaftar.");
         } catch (SQLException e) {
-            System.err.println("[JDBC] insertStaf: " + e.getMessage());
+            LOG.error("[JDBC] insertStaf", e);
             throw new LaundryException("Akun gagal disimpan ke database.");
         }
     }
@@ -786,7 +810,7 @@ public class LaundryController {
             ps.setInt(3, idAdmin);
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] updateProfilAdmin: " + e.getMessage());
+            LOG.error("[JDBC] updateProfilAdmin", e);
             throw new LaundryException("Perubahan gagal disimpan ke database.");
         }
     }
@@ -802,9 +826,10 @@ public class LaundryController {
                     return mapUser(rs);
                 }
             }
-        } catch (Exception ignored) {
-            // Fallback demo login jika DB belum aktif
-            if ("123456".equals(password)) {
+        } catch (SQLException | DatabaseConnectionException e) {
+            LOG.error("[JDBC] authenticate", e);
+            // Fallback demo login jika DB belum aktif; kosongkan demo.password untuk mematikannya
+            if (!sandiDemo.isEmpty() && sandiDemo.equals(password)) {
                 if ("superadmin@laundry.id".equalsIgnoreCase(email))
                     return new SuperAdmin(1, "Super Admin Jaya", email, password, "0811000001");
                 if ("admin@laundry.id".equalsIgnoreCase(email))
@@ -830,10 +855,10 @@ public class LaundryController {
         boolean aktif = rs.getBoolean("aktif");
 
         User user = switch (role) {
-            case "SUPER_ADMIN" -> new SuperAdmin(id, nama, email, pass, hp);
-            case "ADMIN" -> new Admin(id, nama, email, pass, hp);
-            case "PETUGAS" -> new PetugasLaundry(id, nama, email, pass, hp, rs.getString("shift"));
-            case "KURIR" -> new Kurir(id, nama, email, pass, hp, rs.getString("kendaraan"));
+            case ROLE_SUPER_ADMIN -> new SuperAdmin(id, nama, email, pass, hp);
+            case ROLE_ADMIN -> new Admin(id, nama, email, pass, hp);
+            case ROLE_PETUGAS -> new PetugasLaundry(id, nama, email, pass, hp, rs.getString("shift"));
+            case ROLE_KURIR -> new Kurir(id, nama, email, pass, hp, rs.getString("kendaraan"));
             default -> new Pelanggan(id, nama, email, pass, hp, rs.getString("alamat_default"));
         };
         user.setAktif(aktif);
@@ -852,7 +877,9 @@ public class LaundryController {
                 a.setAktif(rs.getBoolean("aktif"));
                 list.add(a);
             }
-        } catch (Exception ignored) {}
+        } catch (SQLException | DatabaseConnectionException e) {
+            LOG.error("[JDBC] findAllAdmin", e);
+        }
         return list;
     }
 
@@ -866,7 +893,7 @@ public class LaundryController {
             ps.setString(4, admin.getNoHP());
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] insertAdmin: " + e.getMessage());
+            LOG.error("[JDBC] insertAdmin", e);
         }
     }
 
@@ -878,7 +905,7 @@ public class LaundryController {
             ps.setInt(2, idAdmin);
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] updateAdminStatus: " + e.getMessage());
+            LOG.error("[JDBC] updateAdminStatus", e);
         }
     }
 
@@ -891,7 +918,9 @@ public class LaundryController {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) list.add(mapUser(rs));
             }
-        } catch (Exception ignored) {}
+        } catch (SQLException | DatabaseConnectionException e) {
+            LOG.error("[JDBC] findUsersByRole", e);
+        }
         return list;
     }
 
@@ -910,7 +939,8 @@ public class LaundryController {
                 l.setAktif(rs.getBoolean("aktif"));
                 list.add(l);
             }
-        } catch (Exception e) {
+        } catch (SQLException | DatabaseConnectionException e) {
+            LOG.error("[JDBC] findAllLayanan, memakai layanan demo", e);
             list.add(new LayananLaundry(1, "Cuci Kiloan Reguler", "Cuci bersih + kering + lipat rapi", 7000, 2));
             list.add(new LayananLaundry(2, "Cuci & Setrika", "Cuci bersih + setrika uap wangi", 10000, 2));
             list.add(new LayananLaundry(3, "Setrika Saja", "Setrika uap dan packing rapi", 6000, 1));
@@ -929,7 +959,7 @@ public class LaundryController {
             ps.setInt(4, l.getEstimasiHari());
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] insertLayanan: " + e.getMessage());
+            LOG.error("[JDBC] insertLayanan", e);
         }
     }
 
@@ -944,7 +974,7 @@ public class LaundryController {
             ps.setInt(5, id);
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] updateLayanan: " + e.getMessage());
+            LOG.error("[JDBC] updateLayanan", e);
         }
     }
 
@@ -960,7 +990,7 @@ public class LaundryController {
             ps.setString(6, p.getCatatan());
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] insertPesanan: " + e.getMessage());
+            LOG.error("[JDBC] insertPesanan", e);
         }
     }
 
@@ -972,7 +1002,7 @@ public class LaundryController {
             ps.setString(2, idPesanan);
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] updateStatusPesanan: " + e.getMessage());
+            LOG.error("[JDBC] updateStatusPesanan", e);
         }
     }
 
@@ -984,7 +1014,7 @@ public class LaundryController {
             ps.setString(2, idPesanan);
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] assignPetugas: " + e.getMessage());
+            LOG.error("[JDBC] assignPetugas", e);
         }
     }
 
@@ -1003,7 +1033,7 @@ public class LaundryController {
             ps.setString(5, pay.getStatus());
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] upsertPembayaran: " + e.getMessage());
+            LOG.error("[JDBC] upsertPembayaran", e);
         }
     }
 
@@ -1027,7 +1057,7 @@ public class LaundryController {
             ps.setString(6, deliv.getStatus());
             ps.executeUpdate();
         } catch (SQLException e) {
-            System.err.println("[JDBC] upsertPengantaran: " + e.getMessage());
+            LOG.error("[JDBC] upsertPengantaran", e);
         }
     }
 }

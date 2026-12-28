@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="id" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: shell('Workspace Super Admin', 'Portal Super Admin', ~{::section})}">
+<head><title>Workspace Super Admin — Laundry Jaya Abadi</title></head>
 <section>
     <form action="/superadmin" method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
-        <div><label class="form-label small fw-bold mb-0">Dari</label><input type="date" name="dari" th:value="${dari}" class="form-control form-control-sm"></div>
-        <div><label class="form-label small fw-bold mb-0">Sampai</label><input type="date" name="sampai" th:value="${sampai}" class="form-control form-control-sm"></div>
+        <div><label class="form-label small fw-bold mb-0" for="dari">Dari</label><input type="date" id="dari" name="dari" th:value="${dari}" class="form-control form-control-sm"></div>
+        <div><label class="form-label small fw-bold mb-0" for="sampai">Sampai</label><input type="date" id="sampai" name="sampai" th:value="${sampai}" class="form-control form-control-sm"></div>
         <button class="btn-pop small">Tampilkan</button>
         <a class="btn-pop light small" href="/superadmin">Semua periode</a>
     </form>
@@ -20,10 +21,10 @@
             <div class="panel">
                 <h5 class="fw-bold mb-3">Tambah Akun Admin</h5>
                 <form action="/superadmin/admin" method="post">
-                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" required>
-                    <input type="email" name="email" class="form-control mb-2" placeholder="Email Admin" required>
-                    <input type="password" name="password" class="form-control mb-2" placeholder="Password" required>
-                    <input type="text" name="noHP" class="form-control mb-3" placeholder="No. HP" required>
+                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" required aria-label="Nama Lengkap">
+                    <input type="email" name="email" class="form-control mb-2" placeholder="Email Admin" required aria-label="Email Admin">
+                    <input type="password" name="password" class="form-control mb-2" placeholder="Password" required aria-label="Password">
+                    <input type="text" name="noHP" class="form-control mb-3" placeholder="No. HP" required aria-label="No. HP">
                     <button class="btn-pop w-100">Buat Akun Admin</button>
                 </form>
             </div>
@@ -38,8 +39,8 @@
                 <tr th:each="a : ${adminList}">
                     <td><form action="/superadmin/admin/ubah" method="post" class="d-flex flex-wrap gap-2">
                         <input type="hidden" name="idAdmin" th:value="${a.idUser}">
-                        <input type="text" name="nama" th:value="${a.nama}" class="form-control form-control-sm" style="width:170px;" maxlength="100" required>
-                        <input type="text" name="noHP" th:value="${a.noHP}" class="form-control form-control-sm" style="width:130px;" maxlength="20" required>
+                        <input type="text" name="nama" th:value="${a.nama}" class="form-control form-control-sm" style="width:170px;" maxlength="100" required aria-label="Nama lengkap">
+                        <input type="text" name="noHP" th:value="${a.noHP}" class="form-control form-control-sm" style="width:130px;" maxlength="20" required aria-label="No. HP">
                         <button class="btn-pop small">Simpan</button>
                     </form></td>
                     <td th:text="${a.email}"></td>

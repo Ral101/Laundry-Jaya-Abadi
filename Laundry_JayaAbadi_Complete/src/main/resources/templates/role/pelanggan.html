@@ -1,25 +1,26 @@
 <!DOCTYPE html>
 <html lang="id" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: shell('Workspace Pelanggan', 'Portal Pelanggan', ~{::section})}">
+<head><title>Workspace Pelanggan — Laundry Jaya Abadi</title></head>
 <section class="row g-4">
     <div class="col-lg-4">
         <div class="panel">
             <h5 class="fw-bold mb-3">Buat Pesanan Laundry</h5>
             <form action="/pelanggan/pesanan" method="post">
-                <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" th:value="${currentUser.noHP}" required>
-                <input type="text" name="alamat" class="form-control mb-2" placeholder="Alamat penjemputan" th:value="${currentUser.alamatDefault}" required>
-                <select name="idLayanan" class="form-select mb-2">
+                <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" th:value="${currentUser.noHP}" required aria-label="No. HP">
+                <input type="text" name="alamat" class="form-control mb-2" placeholder="Alamat penjemputan" th:value="${currentUser.alamatDefault}" required aria-label="Alamat penjemputan">
+                <select name="idLayanan" class="form-select mb-2" aria-label="Layanan">
                     <option th:each="l : ${layananList}" th:value="${l.idLayanan}" th:text="${l.nama} + ' — ' + 'Rp ' + ${#numbers.formatDecimal(l.hargaPerKg,1,'POINT',0,'COMMA')} + '/kg'"></option>
                 </select>
                 <div class="row g-2 mb-2">
-                    <div class="col-5"><input type="number" step="0.1" min="0.1" name="beratKg" class="form-control" placeholder="Berat (kg)" required></div>
-                    <div class="col-7"><select name="metodeBayar" class="form-select">
+                    <div class="col-5"><input type="number" step="0.1" min="0.1" name="beratKg" class="form-control" placeholder="Berat (kg)" required aria-label="Berat (kg)"></div>
+                    <div class="col-7"><select name="metodeBayar" class="form-select" aria-label="Metode pembayaran">
                         <option value="TRANSFER">TRANSFER</option>
                         <option value="E-WALLET">E-WALLET</option>
                         <option value="CASH">CASH</option>
                     </select></div>
                 </div>
-                <textarea name="catatan" class="form-control mb-3" rows="2" placeholder="Catatan cucian"></textarea>
+                <textarea name="catatan" class="form-control mb-3" rows="2" placeholder="Catatan cucian" aria-label="Catatan cucian"></textarea>
                 <button class="btn-pop w-100">Kirim Pesanan</button>
             </form>
         </div>

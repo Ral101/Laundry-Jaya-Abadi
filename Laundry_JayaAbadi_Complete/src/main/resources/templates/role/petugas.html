@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="id" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: shell('Workspace Petugas', 'Portal Petugas Laundry', ~{::section})}">
+<head><title>Workspace Petugas — Laundry Jaya Abadi</title></head>
 <section>
     <div class="panel">
         <h5 class="fw-bold mb-3">Antrean Pengerjaan Cucian</h5>
@@ -16,7 +17,7 @@
                     <td><span class="badge-status" th:classappend="${p.status.name() == 'SELESAI'} ? 'ok' : (${p.status.name() == 'DIBATALKAN'} ? 'no' : (${p.status.name() == 'SIAP'} ? 'warn' : ''))" th:text="${#strings.replace(p.status.name(),'_',' ')}"></span></td>
                     <td><form action="/petugas/status" method="post" class="d-flex gap-2" th:unless="${p.statusBerikutnya().isEmpty()}">
                         <input type="hidden" name="idPesanan" th:value="${p.idPesanan}">
-                        <select name="statusBaru" class="form-select form-select-sm" style="width:215px;">
+                        <select name="statusBaru" class="form-select form-select-sm" style="width:215px;" aria-label="Tahap pengerjaan">
                             <option th:each="s : ${p.statusBerikutnya()}" th:value="${s}" th:text="${#strings.replace(s.name(),'_',' ')}"></option>
                         </select>
                         <button class="btn-pop small">Ubah</button>

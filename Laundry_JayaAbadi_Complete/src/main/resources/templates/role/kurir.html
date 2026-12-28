@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="id" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: shell('Workspace Kurir', 'Portal Kurir', ~{::section})}">
+<head><title>Workspace Kurir — Laundry Jaya Abadi</title></head>
 <section>
     <div class="panel">
         <h5 class="fw-bold mb-3">Daftar Tugas Antar-Jemput</h5>
@@ -16,7 +17,7 @@
                     <td><span class="badge-status" th:classappend="${entry.value.status == 'SELESAI'} ? 'ok'" th:text="${#strings.replace(entry.value.status,'_',' ')}"></span></td>
                     <td><form action="/kurir/update" method="post" class="d-flex gap-2">
                         <input type="hidden" name="idPesanan" th:value="${entry.key}">
-                        <select name="statusAntar" class="form-select form-select-sm" style="width:215px;">
+                        <select name="statusAntar" class="form-select form-select-sm" style="width:215px;" aria-label="Status antar-jemput">
                             <option th:each="s : ${ {'MENUNGGU_PENJEMPUTAN','DIJEMPUT','SEDANG_DIANTAR','SELESAI'} }" th:value="${s}" th:text="${#strings.replace(s,'_',' ')}" th:selected="${s == entry.value.status}"></option>
                         </select>
                         <button class="btn-pop small">Simpan</button>

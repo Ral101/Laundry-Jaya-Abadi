@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="id" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: shell('Workspace Admin', 'Portal Admin Operasional', ~{::section})}">
+<head><title>Workspace Admin — Laundry Jaya Abadi</title></head>
 <section>
     <form action="/admin" method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
         <input type="hidden" name="tab" th:value="${activeTab}">
-        <div><label class="form-label small fw-bold mb-0">Dari</label><input type="date" name="dari" th:value="${dari}" class="form-control form-control-sm"></div>
-        <div><label class="form-label small fw-bold mb-0">Sampai</label><input type="date" name="sampai" th:value="${sampai}" class="form-control form-control-sm"></div>
+        <div><label class="form-label small fw-bold mb-0" for="dari">Dari</label><input type="date" id="dari" name="dari" th:value="${dari}" class="form-control form-control-sm"></div>
+        <div><label class="form-label small fw-bold mb-0" for="sampai">Sampai</label><input type="date" id="sampai" name="sampai" th:value="${sampai}" class="form-control form-control-sm"></div>
         <button class="btn-pop small">Tampilkan</button>
         <a class="btn-pop light small" href="/admin">Semua periode</a>
     </form>
@@ -20,23 +21,23 @@
         <h5 class="fw-bold mb-1">Catat Pesanan Datang Langsung</h5>
         <p class="text-muted small">Untuk pelanggan baru, pilih "Pelanggan baru" lalu isi nama, email, password, dan No. HP.</p>
         <form action="/admin/pesanan" method="post" class="row g-2">
-            <div class="col-md-4"><select name="idPelanggan" class="form-select">
+            <div class="col-md-4"><select name="idPelanggan" class="form-select" aria-label="Pelanggan">
                 <option value="0">— Pelanggan baru —</option>
                 <option th:each="c : ${pelangganList}" th:value="${c.idUser}" th:text="${c.nama} + ' (' + ${c.email} + ')'"></option>
             </select></div>
-            <div class="col-md-4"><input type="text" name="nama" class="form-control" placeholder="Nama (pelanggan baru)" maxlength="100"></div>
-            <div class="col-md-4"><input type="email" name="email" class="form-control" placeholder="Email (pelanggan baru)" maxlength="100"></div>
-            <div class="col-md-4"><input type="password" name="password" class="form-control" placeholder="Password (pelanggan baru)" maxlength="100"></div>
-            <div class="col-md-4"><input type="text" name="noHP" class="form-control" placeholder="No. HP (pelanggan baru)" maxlength="20"></div>
-            <div class="col-md-4"><input type="text" name="alamat" class="form-control" placeholder="Alamat (jika diantar)" maxlength="255"></div>
-            <div class="col-md-4"><select name="idLayanan" class="form-select">
+            <div class="col-md-4"><input type="text" name="nama" class="form-control" placeholder="Nama (pelanggan baru)" maxlength="100" aria-label="Nama (pelanggan baru)"></div>
+            <div class="col-md-4"><input type="email" name="email" class="form-control" placeholder="Email (pelanggan baru)" maxlength="100" aria-label="Email (pelanggan baru)"></div>
+            <div class="col-md-4"><input type="password" name="password" class="form-control" placeholder="Password (pelanggan baru)" maxlength="100" aria-label="Password (pelanggan baru)"></div>
+            <div class="col-md-4"><input type="text" name="noHP" class="form-control" placeholder="No. HP (pelanggan baru)" maxlength="20" aria-label="No. HP (pelanggan baru)"></div>
+            <div class="col-md-4"><input type="text" name="alamat" class="form-control" placeholder="Alamat (jika diantar)" maxlength="255" aria-label="Alamat (jika diantar)"></div>
+            <div class="col-md-4"><select name="idLayanan" class="form-select" aria-label="Layanan">
                 <option th:each="l : ${layananList}" th:if="${l.aktif}" th:value="${l.idLayanan}" th:text="${l.nama}"></option>
             </select></div>
-            <div class="col-md-2"><input type="number" step="0.1" min="0.1" name="beratKg" class="form-control" placeholder="Berat (kg)" required></div>
-            <div class="col-md-2"><select name="metodeBayar" class="form-select">
+            <div class="col-md-2"><input type="number" step="0.1" min="0.1" name="beratKg" class="form-control" placeholder="Berat (kg)" required aria-label="Berat (kg)"></div>
+            <div class="col-md-2"><select name="metodeBayar" class="form-select" aria-label="Metode pembayaran">
                 <option value="CASH">CASH</option><option value="TRANSFER">TRANSFER</option><option value="E-WALLET">E-WALLET</option>
             </select></div>
-            <div class="col-md-4"><input type="text" name="catatan" class="form-control" placeholder="Catatan" maxlength="255"></div>
+            <div class="col-md-4"><input type="text" name="catatan" class="form-control" placeholder="Catatan" maxlength="255" aria-label="Catatan"></div>
             <div class="col-md-4 d-flex align-items-center"><div class="form-check">
                 <input class="form-check-input" type="checkbox" name="antar" value="true" id="antar">
                 <label class="form-check-label" for="antar">Antar ke rumah setelah selesai</label>
@@ -59,7 +60,7 @@
                     <td th:text="${p.petugas != null ? p.petugas.nama : 'Belum ada'}"></td>
                     <td><form action="/admin/assign-petugas" method="post" class="d-flex gap-2">
                         <input type="hidden" name="idPesanan" th:value="${p.idPesanan}">
-                        <select name="idPetugas" class="form-select form-select-sm">
+                        <select name="idPetugas" class="form-select form-select-sm" aria-label="Petugas laundry">
                             <option th:each="pt : ${petugasList}" th:value="${pt.idUser}" th:text="${pt.nama}"></option>
                         </select>
                         <button class="btn-pop small">Tetapkan</button>
@@ -105,7 +106,7 @@
                     <td th:text="${e.value.kurir != null ? e.value.kurir.nama : 'Belum ada'}"></td>
                     <td><form action="/admin/assign-kurir" method="post" class="d-flex gap-2">
                         <input type="hidden" name="idPesanan" th:value="${e.key}">
-                        <select name="idKurir" class="form-select form-select-sm">
+                        <select name="idKurir" class="form-select form-select-sm" aria-label="Kurir">
                             <option th:each="k : ${kurirList}" th:value="${k.idUser}" th:text="${k.nama}"></option>
                         </select>
                         <button class="btn-pop small">Tetapkan</button>
@@ -121,10 +122,10 @@
             <div class="panel">
                 <h5 class="fw-bold mb-3">Tambah Layanan</h5>
                 <form action="/admin/layanan" method="post">
-                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Layanan" required>
-                    <input type="text" name="deskripsi" class="form-control mb-2" placeholder="Deskripsi" required>
-                    <input type="number" name="hargaPerKg" min="1" class="form-control mb-2" placeholder="Harga / kg" required>
-                    <input type="number" name="estimasiHari" min="1" class="form-control mb-3" placeholder="Estimasi hari" required>
+                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Layanan" required aria-label="Nama Layanan">
+                    <input type="text" name="deskripsi" class="form-control mb-2" placeholder="Deskripsi" required aria-label="Deskripsi">
+                    <input type="number" name="hargaPerKg" min="1" class="form-control mb-2" placeholder="Harga / kg" required aria-label="Harga / kg">
+                    <input type="number" name="estimasiHari" min="1" class="form-control mb-3" placeholder="Estimasi hari" required aria-label="Estimasi hari">
                     <button class="btn-pop w-100">Simpan</button>
                 </form>
             </div>
@@ -144,8 +145,8 @@
                         <input type="hidden" name="idLayanan" th:value="${l.idLayanan}">
                         <input type="text" name="nama" th:value="${l.nama}" class="form-control form-control-sm" style="width:150px;" maxlength="100" required aria-label="Nama layanan">
                         <input type="text" name="deskripsi" th:value="${l.deskripsi}" class="form-control form-control-sm" style="width:180px;" maxlength="255" aria-label="Deskripsi">
-                        <input type="number" name="hargaBaru" th:value="${l.hargaPerKg}" class="form-control form-control-sm" style="width:100px;">
-                        <select name="aktif" class="form-select form-select-sm" style="width:105px;">
+                        <input type="number" name="hargaBaru" th:value="${l.hargaPerKg}" class="form-control form-control-sm" style="width:100px;" aria-label="Harga per kg">
+                        <select name="aktif" class="form-select form-select-sm" style="width:105px;" aria-label="Status layanan">
                             <option value="true" th:selected="${l.aktif}">Aktif</option>
                             <option value="false" th:selected="${!l.aktif}">Nonaktif</option>
                         </select>
@@ -164,11 +165,11 @@
             <div class="panel">
                 <h5 class="fw-bold mb-3">Tambah Petugas Laundry</h5>
                 <form action="/admin/petugas" method="post" class="mb-4">
-                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" maxlength="100" required>
-                    <input type="email" name="email" class="form-control mb-2" placeholder="Email" maxlength="100" required>
-                    <input type="password" name="password" class="form-control mb-2" placeholder="Password (minimal 6 karakter)" minlength="6" maxlength="100" required>
-                    <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" maxlength="20" required>
-                    <input type="text" name="shift" class="form-control mb-3" placeholder="Shift (Pagi / Siang / Malam)" maxlength="20" required>
+                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" maxlength="100" required aria-label="Nama Lengkap">
+                    <input type="email" name="email" class="form-control mb-2" placeholder="Email" maxlength="100" required aria-label="Email">
+                    <input type="password" name="password" class="form-control mb-2" placeholder="Password (minimal 6 karakter)" minlength="6" maxlength="100" required aria-label="Password (minimal 6 karakter)">
+                    <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" maxlength="20" required aria-label="No. HP">
+                    <input type="text" name="shift" class="form-control mb-3" placeholder="Shift (Pagi / Siang / Malam)" maxlength="20" required aria-label="Shift (Pagi / Siang / Malam)">
                     <button class="btn-pop w-100">Tambah Petugas Laundry</button>
                 </form>
                 <div class="table-responsive">
@@ -185,11 +186,11 @@
             <div class="panel">
                 <h5 class="fw-bold mb-3">Tambah Kurir</h5>
                 <form action="/admin/kurir" method="post" class="mb-4">
-                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" maxlength="100" required>
-                    <input type="email" name="email" class="form-control mb-2" placeholder="Email" maxlength="100" required>
-                    <input type="password" name="password" class="form-control mb-2" placeholder="Password (minimal 6 karakter)" minlength="6" maxlength="100" required>
-                    <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" maxlength="20" required>
-                    <input type="text" name="kendaraan" class="form-control mb-3" placeholder="Kendaraan" maxlength="50" required>
+                    <input type="text" name="nama" class="form-control mb-2" placeholder="Nama Lengkap" maxlength="100" required aria-label="Nama Lengkap">
+                    <input type="email" name="email" class="form-control mb-2" placeholder="Email" maxlength="100" required aria-label="Email">
+                    <input type="password" name="password" class="form-control mb-2" placeholder="Password (minimal 6 karakter)" minlength="6" maxlength="100" required aria-label="Password (minimal 6 karakter)">
+                    <input type="text" name="noHP" class="form-control mb-2" placeholder="No. HP" maxlength="20" required aria-label="No. HP">
+                    <input type="text" name="kendaraan" class="form-control mb-3" placeholder="Kendaraan" maxlength="50" required aria-label="Kendaraan">
                     <button class="btn-pop w-100">Tambah Kurir</button>
                 </form>
                 <div class="table-responsive">

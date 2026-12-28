@@ -9,9 +9,9 @@ public abstract class User {
     private boolean aktif = true;
     private String role;
 
-    public User() {}
+    protected User() {}
 
-    public User(int idUser, String namaLengkap, String email, String passwordHash, String noHP, String role) {
+    protected User(int idUser, String namaLengkap, String email, String passwordHash, String noHP, String role) {
         this.idUser = idUser;
         this.namaLengkap = namaLengkap;
         this.email = email;
